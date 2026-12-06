@@ -1,11 +1,16 @@
 import { z } from "zod";
 
+const DEFAULT_EMAIL_FROM = "Food Analyst Forum <noreply@foodanalystforum.com>";
+
 const envSchema = z.object({
   NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
   NEXT_PUBLIC_APP_NAME: z.string().default("Food Analyst Forum"),
   NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
+  RESEND_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.string().min(1).default(DEFAULT_EMAIL_FROM),
+  EMAIL_REPLY_TO: z.string().email().optional().or(z.literal("")),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });
 
@@ -18,6 +23,9 @@ function validateEnv(): Env {
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
+    EMAIL_FROM: process.env.EMAIL_FROM,
+    EMAIL_REPLY_TO: process.env.EMAIL_REPLY_TO,
     NODE_ENV: process.env.NODE_ENV,
   });
 
@@ -29,6 +37,9 @@ function validateEnv(): Env {
         NEXT_PUBLIC_SUPABASE_URL: "https://placeholder.supabase.co",
         NEXT_PUBLIC_SUPABASE_ANON_KEY: "placeholder-anon-key",
         SUPABASE_SERVICE_ROLE_KEY: "placeholder-service-role-key",
+        RESEND_API_KEY: undefined,
+        EMAIL_FROM: DEFAULT_EMAIL_FROM,
+        EMAIL_REPLY_TO: undefined,
         NODE_ENV: "test",
       };
     }
@@ -47,6 +58,9 @@ function validateEnv(): Env {
           NEXT_PUBLIC_SUPABASE_ANON_KEY:
             process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder-anon-key",
           SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
+          RESEND_API_KEY: process.env.RESEND_API_KEY,
+          EMAIL_FROM: process.env.EMAIL_FROM || DEFAULT_EMAIL_FROM,
+          EMAIL_REPLY_TO: process.env.EMAIL_REPLY_TO,
           NODE_ENV:
             (process.env.NODE_ENV as "development" | "test" | "production") || "development",
         }
@@ -70,4 +84,34 @@ export function getServiceRoleKey(): string {
     );
   }
   return key;
+}
+
+export interface EmailConfig {
+  apiKey?: string;
+  from: string;
+  replyTo?: string;
+  nodeEnv: "development" | "test" | "production";
+}
+
+/**
+ * Returns server-only email delivery configuration.
+ * Reads live process.env values so runtime/test overrides take effect immediately.
+ */
+export function getEmailConfig(): EmailConfig {
+  if (typeof window !== "undefined") {
+    throw new Error("CRITICAL SECURITY ERROR: Email configuration accessed on client side!");
+  }
+
+  const rawKey = process.env.RESEND_API_KEY?.trim();
+  const rawFrom = process.env.EMAIL_FROM?.trim();
+  const rawReplyTo = process.env.EMAIL_REPLY_TO?.trim();
+  const nodeEnv =
+    (process.env.NODE_ENV as "development" | "test" | "production" | undefined) || "development";
+
+  return {
+    apiKey: rawKey || undefined,
+    from: rawFrom || DEFAULT_EMAIL_FROM,
+    replyTo: rawReplyTo || undefined,
+    nodeEnv,
+  };
 }

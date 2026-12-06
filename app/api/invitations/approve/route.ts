@@ -86,18 +86,27 @@ export async function POST(request: Request) {
       .eq("id", request_id)
       .single();
 
+    let emailSent = false;
+    let emailError: string | undefined;
+
     if (reqData) {
       const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
       const acceptUrl = `${appUrl}/accept-invite?token=${encodeURIComponent(rawToken)}`;
 
-      // Send invitation email with RAW token in link — only this one occurrence
-      EmailService.sendInvitationEmail({
-        to: reqData.email as string,
-        name: reqData.full_name as string,
-        rawToken,
-        assignedRole: approved_role,
-        expiresAt,
-      }).catch((err: unknown) => console.error("[approve] Email send failed:", err));
+      // Await delivery so serverless runtimes don't drop the outbound request mid-flight
+      try {
+        const delivery = await EmailService.sendInvitationEmail({
+          to: reqData.email as string,
+          name: reqData.full_name as string,
+          rawToken,
+          assignedRole: approved_role,
+          expiresAt,
+        });
+        emailSent = delivery.sent;
+      } catch (err: unknown) {
+        emailError = err instanceof Error ? err.message : "Email delivery failed";
+        console.error("[approve] Email send failed:", emailError);
+      }
 
       // Log the accept URL in dev for testing without email
       if (process.env.NODE_ENV === "development") {
@@ -105,10 +114,12 @@ export async function POST(request: Request) {
       }
     }
 
-    // 8. Return ONLY the invitation_id — raw token is NOT included in response
+    // 8. Return ONLY the invitation_id & delivery status — raw token is NOT included
     return NextResponse.json({
       success: true,
       invitation_id: rpcResult.invitation_id,
+      email_sent: emailSent,
+      ...(emailError ? { email_error: emailError } : {}),
     });
   } catch (err: unknown) {
     console.error("[approve] Unexpected error:", err);

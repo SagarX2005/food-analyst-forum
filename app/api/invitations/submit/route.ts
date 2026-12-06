@@ -56,11 +56,16 @@ export async function POST(request: Request) {
       return NextResponse.json(rpcResult, { status: 409 });
     }
 
-    // Send confirmation email (non-blocking — failures don't fail the request)
-    EmailService.sendRequestReceivedEmail({
-      to: data.email,
-      name: data.full_name,
-    }).catch((err: unknown) => console.error("[submit-access-request] Email send failed:", err));
+    // Await confirmation email so serverless runtimes don't drop it before completion
+    // (still non-fatal — failures don't fail the access request submission)
+    try {
+      await EmailService.sendRequestReceivedEmail({
+        to: data.email,
+        name: data.full_name,
+      });
+    } catch (err: unknown) {
+      console.error("[submit-access-request] Email send failed:", err);
+    }
 
     return NextResponse.json({ success: true, id: rpcResult.id }, { status: 201 });
   } catch (err: unknown) {
