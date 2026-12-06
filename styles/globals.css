@@ -127,3 +127,10 @@ body {
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: none;
 }
+
+.flims-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
