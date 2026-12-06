@@ -94,11 +94,12 @@ export class RecruiterVerificationService {
   /**
    * Approve a recruiter application
    */
-  public static async approveApplication(id: string, client?: SupabaseClient<Database>): Promise<void> {
+  public static async approveApplication(id: string, orgId: string, client?: SupabaseClient<Database>): Promise<void> {
     const supabase = (client || createClient()) as SupabaseClient<Database>;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { error } = await supabase.rpc("approve_recruiter_application" as any, {
       p_app_id: id,
+      p_org_id: orgId,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any);
     if (error) throw error;

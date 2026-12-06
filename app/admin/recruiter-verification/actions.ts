@@ -2,12 +2,26 @@
 
 import { revalidatePath } from "next/cache";
 import { RecruiterVerificationService } from "@services/recruiterVerificationService";
+import { OrganizationService } from "@services/organizationService";
 import { createClient } from "@lib/supabase/server";
 
-export async function approveApplicationAction(id: string) {
+export async function searchOrganizationsAction(query: string) {
   try {
     const supabase = await createClient();
-    await RecruiterVerificationService.approveApplication(id, supabase);
+    const orgs = await OrganizationService.listOrganizations(query, undefined, supabase);
+    return { success: true, data: orgs };
+  } catch (error) {
+    return { success: false, error: (error as Error).message };
+  }
+}
+
+export async function approveApplicationAction(id: string, orgId: string) {
+  try {
+    if (!orgId) {
+      return { success: false, error: "Organization selection is required" };
+    }
+    const supabase = await createClient();
+    await RecruiterVerificationService.approveApplication(id, orgId, supabase);
     revalidatePath("/admin/recruiter-verification");
     revalidatePath(`/admin/recruiter-verification/${id}`);
     revalidatePath("/admin");

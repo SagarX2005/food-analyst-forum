@@ -59,8 +59,9 @@ export class OrganizationService {
   /**
    * Search and filter organization directory
    */
-  public static async listOrganizations(query?: string, isVerified?: boolean) {
-    const supabase = createClient();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  public static async listOrganizations(query?: string, isVerified?: boolean, client?: any) {
+    const supabase = client || createClient();
     let req = supabase.from("organizations").select("*");
 
     if (query && query.trim().length > 0) {

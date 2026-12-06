@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { User, BookOpen, Sparkles, PlusCircle, Clock, Briefcase } from "lucide-react";
+import { User, BookOpen, Sparkles, PlusCircle, Clock, Briefcase, AlertTriangle } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@components/ui/card";
 import { Button } from "@components/ui/button";
 import { Badge } from "@components/ui/badge";
@@ -105,6 +105,30 @@ export default function DashboardPage() {
                   </Button>
                 </Link>
               )}
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {/* RECRUITER MISSING ORGANIZATION BANNER */}
+      {role === "Recruiter" && !organization && (
+        <Card className="border-amber-200 bg-amber-50">
+          <div className="flex flex-col md:flex-row md:items-center justify-between p-6 gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-5 w-5 text-amber-600" />
+                <h3 className="font-bold text-lg text-slate-900">
+                  Organization Setup Required
+                </h3>
+              </div>
+              <p className="text-sm text-slate-600">
+                Your Recruiter account is approved, but your organization affiliation has not been configured yet. Please contact FAF support to complete your setup before you can post jobs.
+              </p>
+            </div>
+            <div>
+              <Button disabled variant="outline" className="opacity-50">
+                Contact Support
+              </Button>
             </div>
           </div>
         </Card>

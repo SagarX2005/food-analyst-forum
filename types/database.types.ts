@@ -119,9 +119,10 @@ export interface Database {
         Insert: {
           id?: string;
           user_id: string;
+          organization_id?: string | null;
           organization_name: string;
-          organization_website?: string | null;
           organization_type?: string | null;
+          organization_website?: string | null;
           location?: string | null;
           position: string;
           evidence?: string | null;
@@ -136,9 +137,10 @@ export interface Database {
         Update: {
           id?: string;
           user_id?: string;
+          organization_id?: string | null;
           organization_name?: string;
-          organization_website?: string | null;
           organization_type?: string | null;
+          organization_website?: string | null;
           location?: string | null;
           position?: string;
           evidence?: string | null;

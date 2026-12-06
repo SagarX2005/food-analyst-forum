@@ -11,6 +11,7 @@ import { Badge } from "@components/ui/badge";
 import { Dialog } from "@components/ui/dialog";
 import { Textarea } from "@components/ui/textarea";
 import { ArrowLeft, Building2, User, FileText, CheckCircle, XCircle, AlertTriangle } from "lucide-react";
+import { OrganizationSelector } from "./organization-selector";
 
 export function RecruiterApplicationDetails({ application }: { application: FullRecruiterApplication }) {
   const router = useRouter();
@@ -24,9 +25,15 @@ export function RecruiterApplicationDetails({ application }: { application: Full
   const [moreInfoRequest, setMoreInfoRequest] = React.useState("");
   const [isRequesting, setIsRequesting] = React.useState(false);
 
+  const [selectedOrgId, setSelectedOrgId] = React.useState<string | null>(null);
+
   const handleApprove = async () => {
+    if (!selectedOrgId) {
+      alert("You must select an existing organization before approving.");
+      return;
+    }
     setIsApproving(true);
-    const result = await approveApplicationAction(application.id);
+    const result = await approveApplicationAction(application.id, selectedOrgId);
     setIsApproving(false);
     if (result.success) {
       router.refresh();
@@ -124,6 +131,19 @@ export function RecruiterApplicationDetails({ application }: { application: Full
             <p className="text-slate-900">{application.location || "N/A"}</p>
           </div>
         </Card>
+
+        {isActive && (
+          <Card className="p-6 space-y-4 border-[#4a9d23]/20 shadow-sm">
+            <div className="flex items-center gap-2 border-b border-slate-100 pb-2">
+              <CheckCircle className="h-5 w-5 text-[#4a9d23]" />
+              <h2 className="font-semibold text-slate-800">Existing FAF Organization</h2>
+            </div>
+            <p className="text-sm text-slate-600">
+              Search and explicitly select the existing FAF organization this recruiter will be affiliated with. Do not approve if the organization is not found.
+            </p>
+            <OrganizationSelector onSelect={setSelectedOrgId} />
+          </Card>
+        )}
       </div>
 
       <Card className="p-6 space-y-4">
@@ -159,7 +179,7 @@ export function RecruiterApplicationDetails({ application }: { application: Full
 
       {isActive && (
         <div className="flex flex-wrap gap-4 pt-4">
-          <Button onClick={handleApprove} disabled={isApproving} className="bg-emerald-600 hover:bg-emerald-700">
+          <Button onClick={handleApprove} disabled={isApproving || !selectedOrgId} className="bg-emerald-600 hover:bg-emerald-700">
             <CheckCircle className="mr-2 h-4 w-4" />
             {isApproving ? "Approving..." : "Approve Recruiter"}
           </Button>
