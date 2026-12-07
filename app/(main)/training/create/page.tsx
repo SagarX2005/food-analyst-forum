@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { GraduationCap, ArrowLeft, PlusCircle } from "lucide-react";
+import { GraduationCap, ArrowLeft, PlusCircle, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@components/ui/button";
 import { Input } from "@components/ui/input";
@@ -14,22 +14,54 @@ import { useAuth } from "@hooks/use-auth";
 
 export default function CreateCoursePage() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, role, isLoading } = useAuth();
+  const canCreateCourse = role === "Recruiter" || role === "Super Admin";
 
   const [title, setTitle] = React.useState("");
-  const [level, setLevel] = React.useState("Intermediate");
+  const [level, setLevel] = React.useState("intermediate");
   const [duration, setDuration] = React.useState("240");
   const [description, setDescription] = React.useState("");
 
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
+  if (isLoading) {
+    return (
+      <div className="text-muted-foreground mx-auto max-w-4xl py-16 text-center text-sm">
+        Checking permissions...
+      </div>
+    );
+  }
+
+  if (!user || !canCreateCourse) {
+    return (
+      <div className="mx-auto flex max-w-xl flex-col items-center justify-center rounded-3xl border border-slate-200 bg-white px-6 py-16 text-center shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 text-amber-600 dark:bg-amber-950/50">
+          <ShieldAlert className="h-6 w-6" />
+        </div>
+        <h1 className="text-xl font-extrabold text-[#0a2a4a] dark:text-white">
+          Restricted to Recruiters &amp; Super Admins
+        </h1>
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+          Only verified Recruiters and Super Admins can create and publish certification courses on
+          Food Analyst Forum.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Link href="/training">
+            <Button variant="outline">Back to Training</Button>
+          </Link>
+          {user && (
+            <Link href="/apply-recruiter">
+              <Button variant="navy">Apply as Verified Recruiter</Button>
+            </Link>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) {
-      router.push("/login?redirectTo=/training/create");
-      return;
-    }
 
     try {
       setIsSubmitting(true);
@@ -42,7 +74,7 @@ export default function CreateCoursePage() {
         duration: parseInt(duration, 10) || 180,
       });
 
-      router.push(`/training/${course.id}`);
+      router.push(`/training/${course.slug || course.id}`);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to publish course";
       setError(msg);
@@ -79,7 +111,7 @@ export default function CreateCoursePage() {
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="dark:text-foreground flex items-center gap-2 text-lg text-[#0a2a4a]">
-              <GraduationCap className="h-5 w-5 text-[#4a9d23]" /> Course Scope & Information
+              <GraduationCap className="h-5 w-5 text-[#4a9d23]" /> Course Scope &amp; Information
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -104,9 +136,9 @@ export default function CreateCoursePage() {
                   value={level}
                   onChange={(e) => setLevel(e.target.value)}
                   options={[
-                    { value: "Beginner", label: "Beginner Analyst" },
-                    { value: "Intermediate", label: "Intermediate" },
-                    { value: "Advanced", label: "Advanced Lead Auditor" },
+                    { value: "beginner", label: "Beginner Analyst" },
+                    { value: "intermediate", label: "Intermediate" },
+                    { value: "advanced", label: "Advanced Lead Auditor" },
                   ]}
                 />
               </div>
@@ -127,7 +159,7 @@ export default function CreateCoursePage() {
 
             <div>
               <label className="text-foreground mb-1 block text-xs font-bold tracking-wider uppercase">
-                Course Description & Learning Outcomes
+                Course Description &amp; Learning Outcomes
               </label>
               <Textarea
                 value={description}

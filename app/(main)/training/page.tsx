@@ -2,15 +2,19 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { GraduationCap, Search, PlusCircle, Sparkles, BookOpen } from "lucide-react";
+import { GraduationCap, Search, PlusCircle, Sparkles } from "lucide-react";
 import { Button } from "@components/ui/button";
 import { Input } from "@components/ui/input";
 import { CourseService, type FullCourse, type GetCoursesOptions } from "@services/courseService";
 import { CourseCard } from "@components/training/course-card";
 import { LearningPathCard } from "@components/training/learning-path-card";
 import { CourseFilters } from "@components/training/course-filters";
+import { useAuth } from "@hooks/use-auth";
 
 export default function LearningPortalPage() {
+  const { isAuthenticated, role } = useAuth();
+  const canCreateCourse = isAuthenticated && (role === "Recruiter" || role === "Super Admin");
+
   const [searchTerm, setSearchTerm] = React.useState("");
   const [activeLevel, setActiveLevel] = React.useState("all");
   const [activeSort, setActiveSort] = React.useState("latest");
@@ -33,18 +37,18 @@ export default function LearningPortalPage() {
   }, [activeLevel, searchTerm, activeSort]);
 
   React.useEffect(() => {
-    loadCourses();
+    void loadCourses();
   }, [loadCourses]);
 
   return (
     <div className="space-y-8 py-4">
       {/* HEADER CTA BANNER */}
-      <div className="border-border/60 flex flex-col items-start justify-between gap-6 border-b pb-2 md:flex-row md:items-center">
+      <div className="border-border/60 flex flex-col items-start justify-between gap-6 border-b pb-4 md:flex-row md:items-center">
         <div>
           <div className="flex items-center gap-2">
             <GraduationCap className="h-7 w-7 text-[#4a9d23]" />
             <h1 className="dark:text-foreground text-3xl font-extrabold text-[#0a2a4a]">
-              Enterprise Learning & Certification LMS
+              Enterprise Learning &amp; Certification LMS
             </h1>
           </div>
           <p className="text-muted-foreground mt-1 text-sm">
@@ -53,32 +57,35 @@ export default function LearningPortalPage() {
           </p>
         </div>
 
-        <div className="flex shrink-0 items-center gap-3">
-          <Link href="/training/dashboard">
-            <Button variant="outline" size="lg" className="gap-2">
-              <BookOpen className="h-4 w-4" /> Student Dashboard
-            </Button>
-          </Link>
-          <Link href="/training/create">
-            <Button variant="green" size="lg" className="gap-2 shadow-md">
-              <PlusCircle className="h-5 w-5" /> Create Course
-            </Button>
-          </Link>
-        </div>
+        {canCreateCourse && (
+          <div className="flex shrink-0 items-center gap-3">
+            <Link href="/training/create">
+              <Button variant="green" size="lg" className="gap-2 shadow-md">
+                <PlusCircle className="h-5 w-5" /> Create Course
+              </Button>
+            </Link>
+          </div>
+        )}
       </div>
 
-      {/* CURATED LEARNING PATHS */}
-      <div className="space-y-3">
-        <h3 className="dark:text-foreground flex items-center gap-1.5 text-sm font-extrabold tracking-wider text-[#0a2a4a] uppercase">
-          <Sparkles className="h-4 w-4 text-[#4a9d23]" /> Curated Professional Certification
-          Learning Tracks
-        </h3>
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          {learningPaths.map((path) => (
-            <LearningPathCard key={path.id} path={path} onSelect={() => setActiveLevel("all")} />
-          ))}
+      {/* CURATED LEARNING PATHS — Visible only to authenticated FAF members */}
+      {isAuthenticated && (
+        <div className="space-y-3">
+          <h3 className="dark:text-foreground flex items-center gap-1.5 text-sm font-extrabold tracking-wider text-[#0a2a4a] uppercase">
+            <Sparkles className="h-4 w-4 text-[#4a9d23]" /> Curated Professional Certification
+            Learning Tracks
+          </h3>
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            {learningPaths.map((path) => (
+              <LearningPathCard
+                key={path.id}
+                path={path}
+                onSelect={() => setActiveLevel("all")}
+              />
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* SEARCH BAR */}
       <div className="relative">
@@ -113,7 +120,9 @@ export default function LearningPortalPage() {
               No courses found matching your criteria.
             </p>
             <p className="text-muted-foreground text-xs">
-              Be the first trainer to publish a professional certification course on the platform!
+              {canCreateCourse
+                ? "Publish a new certification course to make it available in the catalog."
+                : "New certification courses and workshops will appear here as soon as they are published."}
             </p>
           </div>
         ) : (
