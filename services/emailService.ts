@@ -1,15 +1,16 @@
 // services/emailService.ts
-// Phase 10A — Production Email Service (Resend REST API)
-// Sends transactional emails via Resend in production (or when RESEND_API_KEY is set),
+// Phase 10A — Production Email Service (Brevo Transactional REST API)
+// Sends transactional emails via Brevo in production (or when BREVO_API_KEY is set),
 // with a safe console fallback in development/test when no API key is configured.
 
 import { env, getEmailConfig } from "@lib/env";
 
-const RESEND_API_URL = "https://api.resend.com/emails";
+const BREVO_API_URL = "https://api.brevo.com/v3/smtp/email";
 const EMAIL_REQUEST_TIMEOUT_MS = 10_000;
 
 export interface EmailPayload {
   to: string;
+  toName?: string;
   subject: string;
   html: string;
   text: string;
@@ -17,7 +18,7 @@ export interface EmailPayload {
 
 export interface EmailSendResult {
   sent: boolean;
-  provider: "resend" | "console";
+  provider: "brevo" | "console";
   messageId?: string;
 }
 
@@ -25,7 +26,7 @@ export class EmailDeliveryError extends Error {
   public readonly provider: string;
   public readonly statusCode?: number;
 
-  constructor(message: string, provider = "resend", statusCode?: number) {
+  constructor(message: string, provider = "brevo", statusCode?: number) {
     super(message);
     this.name = "EmailDeliveryError";
     this.provider = provider;
@@ -33,13 +34,13 @@ export class EmailDeliveryError extends Error {
   }
 }
 
-interface ResendSuccessResponse {
-  id?: string;
+interface BrevoSuccessResponse {
+  messageId?: string;
 }
 
-interface ResendErrorResponse {
+interface BrevoErrorResponse {
+  code?: string;
   message?: string;
-  name?: string;
 }
 
 function escapeHtml(value: string): string {
@@ -49,6 +50,25 @@ function escapeHtml(value: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+/**
+ * Parses either "Display Name <email@domain.com>" or "email@domain.com"
+ * into Brevo's required `{ name, email }` sender object.
+ */
+function parseSender(rawFrom: string, defaultName: string): { name: string; email: string } {
+  const match = rawFrom.match(/^(?:"?([^"<]+?)"?\s*)?<([^>]+)>$/);
+  if (match && match[2]) {
+    const parsedName = match[1]?.trim();
+    return {
+      name: parsedName || defaultName,
+      email: match[2].trim(),
+    };
+  }
+  return {
+    name: defaultName,
+    email: rawFrom.trim(),
+  };
 }
 
 class EmailServiceImpl {
@@ -61,15 +81,15 @@ class EmailServiceImpl {
   }
 
   /**
-   * Core email delivery via Resend REST API (zero extra runtime dependencies).
-   * Falls back to console logging in development/test when RESEND_API_KEY is unset.
+   * Core email delivery via Brevo Transactional Email REST API (zero extra dependencies).
+   * Falls back to console logging in development/test when BREVO_API_KEY is unset.
    */
   private async send(payload: EmailPayload): Promise<EmailSendResult> {
     const config = getEmailConfig();
 
     if (!config.apiKey) {
       if (config.nodeEnv === "development" || config.nodeEnv === "test") {
-        console.warn("[EmailService] RESEND_API_KEY not set; skipping send in", config.nodeEnv, {
+        console.warn("[EmailService] BREVO_API_KEY not set; skipping send in", config.nodeEnv, {
           to: payload.to,
           subject: payload.subject,
         });
@@ -77,63 +97,70 @@ class EmailServiceImpl {
       }
 
       throw new EmailDeliveryError(
-        "RESEND_API_KEY is not configured for production email delivery.",
-        "resend",
+        "BREVO_API_KEY is not configured for production email delivery.",
+        "brevo",
       );
     }
 
+    const sender = parseSender(config.from, this.appName);
+    const recipient: { email: string; name?: string } = { email: payload.to };
+    if (payload.toName) {
+      recipient.name = payload.toName;
+    }
+
     const requestBody: Record<string, unknown> = {
-      from: config.from,
-      to: [payload.to],
+      sender,
+      to: [recipient],
       subject: payload.subject,
-      html: payload.html,
-      text: payload.text,
+      htmlContent: payload.html,
+      textContent: payload.text,
     };
 
     if (config.replyTo) {
-      requestBody.reply_to = config.replyTo;
+      requestBody.replyTo = { email: config.replyTo };
     }
 
     let response: Response;
     try {
-      response = await fetch(RESEND_API_URL, {
+      response = await fetch(BREVO_API_URL, {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${config.apiKey}`,
+          "api-key": config.apiKey,
           "Content-Type": "application/json",
+          Accept: "application/json",
         },
         body: JSON.stringify(requestBody),
         signal: AbortSignal.timeout(EMAIL_REQUEST_TIMEOUT_MS),
       });
     } catch (err: unknown) {
       const reason = err instanceof Error ? err.message : "Network error";
-      throw new EmailDeliveryError(`Failed to reach Resend API: ${reason}`, "resend");
+      throw new EmailDeliveryError(`Failed to reach Brevo API: ${reason}`, "brevo");
     }
 
     if (!response.ok) {
-      let errorMessage = `Resend API returned HTTP ${response.status}`;
+      let errorMessage = `Brevo API returned HTTP ${response.status}`;
       try {
-        const errorBody = (await response.json()) as ResendErrorResponse;
+        const errorBody = (await response.json()) as BrevoErrorResponse;
         if (errorBody?.message) {
           errorMessage = errorBody.message;
         }
       } catch {
         // Ignore JSON parse error on non-JSON error responses
       }
-      throw new EmailDeliveryError(errorMessage, "resend", response.status);
+      throw new EmailDeliveryError(errorMessage, "brevo", response.status);
     }
 
     let messageId: string | undefined;
     try {
-      const data = (await response.json()) as ResendSuccessResponse;
-      messageId = data?.id;
+      const data = (await response.json()) as BrevoSuccessResponse;
+      messageId = data?.messageId;
     } catch {
       // Response succeeded even if body was empty
     }
 
     return {
       sent: true,
-      provider: "resend",
+      provider: "brevo",
       messageId,
     };
   }
@@ -167,6 +194,7 @@ class EmailServiceImpl {
 
     return this.send({
       to,
+      toName: name,
       subject: `You're invited to join ${this.appName}`,
       html: `
 <!DOCTYPE html>
@@ -232,6 +260,7 @@ If you did not request this invitation, please ignore this email.
 
     return this.send({
       to,
+      toName: name,
       subject: `Your invitation request has been received — ${this.appName}`,
       html: `
 <!DOCTYPE html>

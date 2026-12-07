@@ -8,7 +8,7 @@ const envSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
-  RESEND_API_KEY: z.string().optional(),
+  BREVO_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().min(1).default(DEFAULT_EMAIL_FROM),
   EMAIL_REPLY_TO: z.string().email().optional().or(z.literal("")),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -23,7 +23,7 @@ function validateEnv(): Env {
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
-    RESEND_API_KEY: process.env.RESEND_API_KEY,
+    BREVO_API_KEY: process.env.BREVO_API_KEY,
     EMAIL_FROM: process.env.EMAIL_FROM,
     EMAIL_REPLY_TO: process.env.EMAIL_REPLY_TO,
     NODE_ENV: process.env.NODE_ENV,
@@ -37,7 +37,7 @@ function validateEnv(): Env {
         NEXT_PUBLIC_SUPABASE_URL: "https://placeholder.supabase.co",
         NEXT_PUBLIC_SUPABASE_ANON_KEY: "placeholder-anon-key",
         SUPABASE_SERVICE_ROLE_KEY: "placeholder-service-role-key",
-        RESEND_API_KEY: undefined,
+        BREVO_API_KEY: undefined,
         EMAIL_FROM: DEFAULT_EMAIL_FROM,
         EMAIL_REPLY_TO: undefined,
         NODE_ENV: "test",
@@ -58,7 +58,7 @@ function validateEnv(): Env {
           NEXT_PUBLIC_SUPABASE_ANON_KEY:
             process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder-anon-key",
           SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
-          RESEND_API_KEY: process.env.RESEND_API_KEY,
+          BREVO_API_KEY: process.env.BREVO_API_KEY,
           EMAIL_FROM: process.env.EMAIL_FROM || DEFAULT_EMAIL_FROM,
           EMAIL_REPLY_TO: process.env.EMAIL_REPLY_TO,
           NODE_ENV:
@@ -94,7 +94,7 @@ export interface EmailConfig {
 }
 
 /**
- * Returns server-only email delivery configuration.
+ * Returns server-only Brevo email delivery configuration.
  * Reads live process.env values so runtime/test overrides take effect immediately.
  */
 export function getEmailConfig(): EmailConfig {
@@ -102,7 +102,7 @@ export function getEmailConfig(): EmailConfig {
     throw new Error("CRITICAL SECURITY ERROR: Email configuration accessed on client side!");
   }
 
-  const rawKey = process.env.RESEND_API_KEY?.trim();
+  const rawKey = process.env.BREVO_API_KEY?.trim();
   const rawFrom = process.env.EMAIL_FROM?.trim();
   const rawReplyTo = process.env.EMAIL_REPLY_TO?.trim();
   const nodeEnv =

@@ -1,15 +1,17 @@
 // @vitest-environment node
+
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { EmailService, EmailDeliveryError } from "../emailService";
 
-describe("EmailService", () => {
+describe("EmailService (Brevo)", () => {
   const originalFetch = global.fetch;
 
   beforeEach(() => {
     vi.restoreAllMocks();
-    vi.stubEnv("RESEND_API_KEY", undefined);
-    vi.stubEnv("EMAIL_FROM", undefined);
-    vi.stubEnv("EMAIL_REPLY_TO", undefined);
+    vi.unstubAllEnvs();
+    vi.stubEnv("BREVO_API_KEY", "");
+    vi.stubEnv("EMAIL_FROM", "");
+    vi.stubEnv("EMAIL_REPLY_TO", "");
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://faf.example.com");
     vi.stubEnv("NEXT_PUBLIC_APP_NAME", "Food Analyst Forum");
   });
@@ -19,7 +21,7 @@ describe("EmailService", () => {
     global.fetch = originalFetch;
   });
 
-  it("falls back to console logging in test/dev when RESEND_API_KEY is unset", async () => {
+  it("falls back to console logging in test/dev when BREVO_API_KEY is unset", async () => {
     vi.stubEnv("NODE_ENV", "test");
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     const fetchSpy = vi.fn();
@@ -35,7 +37,7 @@ describe("EmailService", () => {
     expect(warnSpy).toHaveBeenCalled();
   });
 
-  it("throws EmailDeliveryError in production when RESEND_API_KEY is missing", async () => {
+  it("throws EmailDeliveryError in production when BREVO_API_KEY is missing", async () => {
     vi.stubEnv("NODE_ENV", "production");
 
     await expect(
@@ -46,16 +48,16 @@ describe("EmailService", () => {
     ).rejects.toThrow(EmailDeliveryError);
   });
 
-  it("sends invitation email via Resend REST API with escaped HTML and reply_to", async () => {
+  it("sends invitation email via Brevo REST API with parsed sender, escaped HTML, and replyTo", async () => {
     vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("RESEND_API_KEY", "re_test_12345");
-    vi.stubEnv("EMAIL_FROM", "FAF <invites@foodanalystforum.com>");
+    vi.stubEnv("BREVO_API_KEY", "xkeysib-test-12345");
+    vi.stubEnv("EMAIL_FROM", "FAF Invites <verified@gmail.com>");
     vi.stubEnv("EMAIL_REPLY_TO", "support@foodanalystforum.in");
 
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
-      status: 200,
-      json: async () => ({ id: "email_abc123" }),
+      status: 201,
+      json: async () => ({ messageId: "<msg-abc123@smtp-relay.mailin.fr>" }),
     } as Response);
     global.fetch = fetchMock;
 
@@ -69,44 +71,71 @@ describe("EmailService", () => {
 
     expect(result).toEqual({
       sent: true,
-      provider: "resend",
-      messageId: "email_abc123",
+      provider: "brevo",
+      messageId: "<msg-abc123@smtp-relay.mailin.fr>",
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe("https://api.resend.com/emails");
+    expect(url).toBe("https://api.brevo.com/v3/smtp/email");
     expect(init.method).toBe("POST");
     expect(init.headers).toMatchObject({
-      Authorization: "Bearer re_test_12345",
+      "api-key": "xkeysib-test-12345",
       "Content-Type": "application/json",
+      Accept: "application/json",
     });
 
     const body = JSON.parse(init.body as string) as {
-      from: string;
-      to: string[];
-      reply_to: string;
+      sender: { name: string; email: string };
+      to: Array<{ email: string; name?: string }>;
+      replyTo: { email: string };
       subject: string;
-      html: string;
-      text: string;
+      htmlContent: string;
+      textContent: string;
     };
-    expect(body.from).toBe("FAF <invites@foodanalystforum.com>");
-    expect(body.to).toEqual(["analyst@example.com"]);
-    expect(body.reply_to).toBe("support@foodanalystforum.in");
-    expect(body.html).toContain("https://faf.example.com/accept-invite?token=raw-token-xyz");
-    expect(body.html).not.toContain("<script>");
-    expect(body.html).toContain("&lt;script&gt;");
-    expect(body.text).toContain("https://faf.example.com/accept-invite?token=raw-token-xyz");
+    expect(body.sender).toEqual({ name: "FAF Invites", email: "verified@gmail.com" });
+    expect(body.to).toEqual([
+      { email: "analyst@example.com", name: 'Dr. <script>alert("xss")</script>' },
+    ]);
+    expect(body.replyTo).toEqual({ email: "support@foodanalystforum.in" });
+    expect(body.htmlContent).toContain("https://faf.example.com/accept-invite?token=raw-token-xyz");
+    expect(body.htmlContent).not.toContain("<script>");
+    expect(body.htmlContent).toContain("&lt;script&gt;");
+    expect(body.textContent).toContain("https://faf.example.com/accept-invite?token=raw-token-xyz");
   });
 
-  it("throws EmailDeliveryError with status code when Resend returns an error", async () => {
+  it("supports plain email address in EMAIL_FROM without angle brackets", async () => {
     vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("RESEND_API_KEY", "re_invalid");
+    vi.stubEnv("BREVO_API_KEY", "xkeysib-test-12345");
+    vi.stubEnv("EMAIL_FROM", "verified@gmail.com");
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({ messageId: "<msg-plain>" }),
+    } as Response);
+    global.fetch = fetchMock;
+
+    await EmailService.sendRequestReceivedEmail({
+      to: "analyst@example.com",
+      name: "Dr. Priya Sharma",
+    });
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(init.body as string) as {
+      sender: { name: string; email: string };
+    };
+    expect(body.sender).toEqual({ name: "Food Analyst Forum", email: "verified@gmail.com" });
+  });
+
+  it("throws EmailDeliveryError with status code when Brevo returns an error", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("BREVO_API_KEY", "xkeysib-invalid");
 
     global.fetch = vi.fn().mockResolvedValue({
       ok: false,
-      status: 403,
-      json: async () => ({ message: "API key is invalid" }),
+      status: 401,
+      json: async () => ({ code: "unauthorized", message: "Key not found" }),
     } as Response);
 
     await expect(
@@ -116,9 +145,9 @@ describe("EmailService", () => {
       }),
     ).rejects.toMatchObject({
       name: "EmailDeliveryError",
-      message: "API key is invalid",
-      statusCode: 403,
-      provider: "resend",
+      message: "Key not found",
+      statusCode: 401,
+      provider: "brevo",
     });
   });
 });
