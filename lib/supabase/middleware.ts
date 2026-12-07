@@ -50,14 +50,14 @@ export async function updateSession(request: NextRequest) {
   // and redirects to the base domain with the error in the query string.
   const errorParam = request.nextUrl.searchParams.get("error");
   const errorDesc = request.nextUrl.searchParams.get("error_description") || "";
-  
+
   if (
     errorParam === "server_error" &&
     (errorDesc.includes("Database error saving new user") || errorDesc.includes("INVITE_REQUIRED"))
   ) {
     const redirectUrl = new URL("/invitation-required", request.url);
     const response = NextResponse.redirect(redirectUrl);
-    
+
     // Explicitly clear all Supabase auth cookies to prevent stale sessions
     const allCookies = request.cookies.getAll();
     allCookies.forEach((cookie) => {
@@ -65,10 +65,9 @@ export async function updateSession(request: NextRequest) {
         response.cookies.delete(cookie.name);
       }
     });
-    
+
     return response;
   }
-
 
   // Skip session refresh on the OAuth callback route — the callback route
   // handles its own Supabase client, session exchange, and cookie cleanup.
@@ -81,7 +80,7 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  // 1. Unauthenticated user trying to access login/register
+  // 1. Authenticated user trying to access login/register
   const isAuthPage =
     path.startsWith("/login") ||
     path.startsWith("/register") ||
@@ -92,13 +91,29 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 
-  // 2. Protected routes requiring authentication
+  // 2. Protected routes requiring accepted membership (authenticated user)
+  // Publicly browseable: /, /about, /flims, /contact, /news, /training (catalog),
+  // /resources (preview), /org, /people, /members, /u/[username]
   const isProtectedRoute =
-    path.startsWith("/forum/create") ||
-    path.startsWith("/jobs/apply") ||
+    path === "/forum" ||
+    path.startsWith("/forum/") ||
+    path === "/jobs" ||
+    path.startsWith("/jobs/") ||
+    path === "/dashboard" ||
+    path.startsWith("/dashboard/") ||
+    path === "/notifications" ||
+    path.startsWith("/notifications/") ||
+    path === "/apply-recruiter" ||
+    path.startsWith("/apply-recruiter/") ||
     path.startsWith("/profile") ||
     path.startsWith("/settings") ||
-    path.startsWith("/admin/invitations");
+    path.startsWith("/resources/upload") ||
+    path.startsWith("/resources/saved") ||
+    path.startsWith("/training/dashboard") ||
+    path.startsWith("/training/create") ||
+    path.startsWith("/training/instructor") ||
+    path === "/admin" ||
+    path.startsWith("/admin/");
 
   if (isProtectedRoute && !user) {
     const redirectUrl = new URL("/login", request.url);

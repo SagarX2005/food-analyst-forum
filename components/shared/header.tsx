@@ -45,17 +45,17 @@ export function Header() {
     router.push("/");
   };
 
+  // Public navigation (before applying / signing in):
+  // Forum and Jobs are members-only; Training, Resources, News, and Directories stay public.
   const publicNavLinks = [
     {
-      href: "#explore",
+      href: "#ecosystem",
       label: "Explore",
       icon: Layers,
       hasDropdown: true,
       dropdownItems: [
-        { href: "/forum", label: "Discussion Forum", icon: Users },
-        { href: "/resources", label: "SOP Library & Resources", icon: FileText },
-        { href: "/jobs", label: "Career Opportunities", icon: Briefcase },
         { href: "/training", label: "Training & Courses", icon: GraduationCap },
+        { href: "/resources", label: "SOP Library & Resources", icon: FileText },
         { href: "/news", label: "Regulatory News", icon: Newspaper },
       ],
     },
@@ -184,11 +184,12 @@ export function Header() {
 
           {/* Right-side Actions */}
           <div className="flex items-center gap-1.5">
-            {/* Notifications */}
-            <NotificationDropdown />
-
-            {/* Divider */}
-            <div className="mx-1 hidden h-5 w-px bg-slate-200 sm:block" />
+            {isAuthenticated && (
+              <>
+                <NotificationDropdown />
+                <div className="mx-1 hidden h-5 w-px bg-slate-200 sm:block" />
+              </>
+            )}
 
             {/* Auth State */}
             {isAuthenticated ? (
@@ -241,7 +242,7 @@ export function Header() {
                           <Link
                             href="/jobs/recruiter"
                             onClick={() => setUserMenuOpen(false)}
-                            className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-bold text-[#0a2a4a] bg-blue-50/50 transition-colors hover:bg-blue-100/50"
+                            className="flex items-center gap-2.5 rounded-lg bg-blue-50/50 px-3 py-2 text-xs font-bold text-[#0a2a4a] transition-colors hover:bg-blue-100/50"
                           >
                             <Briefcase className="h-3.5 w-3.5 text-[#0a2a4a]" />
                             Recruiter Dashboard
