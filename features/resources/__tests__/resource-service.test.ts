@@ -20,6 +20,17 @@ describe("ResourceService Utility Logic", () => {
     });
   });
 
+  describe("generateCategorySlug", () => {
+    it("should generate a clean slug for category names", () => {
+      expect(ResourceService.generateCategorySlug("SOPs & Test Methods")).toBe(
+        "sops-test-methods",
+      );
+      expect(ResourceService.generateCategorySlug("ISO/IEC 17025 Templates")).toBe(
+        "iso-iec-17025-templates",
+      );
+    });
+  });
+
   describe("getCollections", () => {
     it("should return curated knowledge collections", () => {
       const collections = ResourceService.getCollections();

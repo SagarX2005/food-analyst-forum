@@ -14,8 +14,10 @@ import {
 import { ResourceCard } from "@components/resources/resource-card";
 import { CollectionCard } from "@components/resources/collection-card";
 import { ResourceFilters } from "@components/resources/resource-filters";
+import { useAuth } from "@hooks/use-auth";
 
 export default function ResourceLibraryPage() {
+  const { isAuthenticated } = useAuth();
   const [searchTerm, setSearchTerm] = React.useState("");
   const [categories, setCategories] = React.useState<ResourceCategoryRow[]>([]);
   const [activeCategorySlug, setActiveCategorySlug] = React.useState("all");
@@ -32,7 +34,7 @@ export default function ResourceLibraryPage() {
       const cats = await ResourceService.getCategories();
       setCategories(cats);
     }
-    initCategories();
+    void initCategories();
   }, []);
 
   const loadResources = React.useCallback(async () => {
@@ -47,13 +49,13 @@ export default function ResourceLibraryPage() {
   }, [activeCategorySlug, searchTerm, activeSort]);
 
   React.useEffect(() => {
-    loadResources();
+    void loadResources();
   }, [loadResources]);
 
   return (
     <div className="space-y-8 py-4">
       {/* HEADER CTA BANNER */}
-      <div className="border-border/60 flex flex-col items-start justify-between gap-6 border-b pb-2 md:flex-row md:items-center">
+      <div className="border-border/60 flex flex-col items-start justify-between gap-6 border-b pb-4 md:flex-row md:items-center">
         <div>
           <div className="flex items-center gap-2">
             <BookOpen className="h-7 w-7 text-[#4a9d23]" />
@@ -67,28 +69,32 @@ export default function ResourceLibraryPage() {
           </p>
         </div>
 
-        <Link href="/resources/upload">
-          <Button variant="green" size="lg" className="shrink-0 gap-2 shadow-md">
-            <Upload className="h-5 w-5" /> Upload Document
-          </Button>
-        </Link>
+        {isAuthenticated && (
+          <Link href="/resources/upload">
+            <Button variant="green" size="lg" className="shrink-0 gap-2 shadow-md">
+              <Upload className="h-5 w-5" /> Upload Document
+            </Button>
+          </Link>
+        )}
       </div>
 
-      {/* CURATED KNOWLEDGE COLLECTIONS */}
-      <div className="space-y-3">
-        <h3 className="dark:text-foreground flex items-center gap-1.5 text-sm font-extrabold tracking-wider text-[#0a2a4a] uppercase">
-          <Sparkles className="h-4 w-4 text-[#4a9d23]" /> Curated Knowledge Kits & Collections
-        </h3>
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          {collections.map((col) => (
-            <CollectionCard
-              key={col.id}
-              collection={col}
-              onSelect={() => setActiveCategorySlug("all")}
-            />
-          ))}
+      {/* CURATED KNOWLEDGE COLLECTIONS — Members only */}
+      {isAuthenticated && (
+        <div className="space-y-3">
+          <h3 className="dark:text-foreground flex items-center gap-1.5 text-sm font-extrabold tracking-wider text-[#0a2a4a] uppercase">
+            <Sparkles className="h-4 w-4 text-[#4a9d23]" /> Curated Knowledge Kits &amp; Collections
+          </h3>
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            {collections.map((col) => (
+              <CollectionCard
+                key={col.id}
+                collection={col}
+                onSelect={() => setActiveCategorySlug("all")}
+              />
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* SEARCH BAR */}
       <div className="relative">
@@ -124,14 +130,17 @@ export default function ResourceLibraryPage() {
               No knowledge resources found matching your search.
             </p>
             <p className="text-muted-foreground text-xs">
-              Be the first to upload an accredited laboratory SOP or validation protocol to the
-              repository!
+              {isAuthenticated
+                ? "Be the first to upload an accredited laboratory SOP or validation protocol to the repository!"
+                : "Public SOPs and regulatory templates will appear here as they are published."}
             </p>
-            <Link href="/resources/upload" className="inline-block pt-2">
-              <Button variant="green" size="default" className="gap-2">
-                <Upload className="h-4 w-4" /> Upload Resource Document
-              </Button>
-            </Link>
+            {isAuthenticated && (
+              <Link href="/resources/upload" className="inline-block pt-2">
+                <Button variant="green" size="default" className="gap-2">
+                  <Upload className="h-4 w-4" /> Upload Resource Document
+                </Button>
+              </Link>
+            )}
           </div>
         ) : (
           <div
