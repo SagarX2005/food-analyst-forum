@@ -16,6 +16,23 @@ describe("CourseService Utility Logic", () => {
       expect(CourseService.formatDuration(270)).toBe("4 hrs 30 mins");
       expect(CourseService.formatDuration(60)).toBe("1 hrs");
       expect(CourseService.formatDuration(45)).toBe("45 mins");
+      expect(CourseService.formatDuration(0)).toBe("Self-paced");
+    });
+  });
+
+  describe("normalizeLevel", () => {
+    it("should normalize course levels to match DB check constraint", () => {
+      expect(CourseService.normalizeLevel("Beginner")).toBe("beginner");
+      expect(CourseService.normalizeLevel("INTERMEDIATE")).toBe("intermediate");
+      expect(CourseService.normalizeLevel("advanced")).toBe("advanced");
+      expect(CourseService.normalizeLevel("unknown")).toBe("intermediate");
+    });
+  });
+
+  describe("generateSlug", () => {
+    it("should generate a clean URL slug", () => {
+      const slug = CourseService.generateSlug("ISO 17025:2017 Internal Auditor!");
+      expect(slug).toMatch(/^iso-17025-2017-internal-auditor-[a-z0-9]+$/);
     });
   });
 
